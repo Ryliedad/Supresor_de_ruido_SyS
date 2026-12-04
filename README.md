@@ -67,10 +67,12 @@ Entorno de cuadernos (notebooks) interactivos y reactivos para Julia: cuando cam
 2. Instalamos pluto por medio del comando
     ```bash
     import Pkg; Pkg.add("Pluto")
-
       ```
 3. Ejecutamos pluto
-
+    ```bash
+    import Pluto; Pluto.run()
+      ```
+    Esto crea una ventana en el navegador con la herramienta
 #### Plots.jl
 
 [Documentación](https://docs.juliaplots.org)
