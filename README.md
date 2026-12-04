@@ -21,7 +21,39 @@ Para la realización de este proyecto se usarán las siguientes herramientas.
 Es un lenguaje de programación científica con gran facilidad para el modelado matemático, el cálculo numérico y la representación gráfica.
 
 #### Instalación
-*(Espacio reservado para el tutorial de instalación de JuliaLang)*
+Para la descarga e instalación hagase uso de la [Guia](https://docs.julialang.org/en/v1/manual/installation/) de instalación de julia.
+Sin embargo para sistemas **Linux** basados en **Debian** aqui va una pequeña guia:
+
+1. Verificamos la descarga de curl, debería venir por defecto en el sistema sin embargo no sobre verificar.
+   ```bash
+   sudo apt update && sudo apt install -y curl ca-certificates
+   ```
+   <img width="966" height="444" alt="image" src="https://github.com/user-attachments/assets/1dabc7eb-5361-411f-b1c8-008d5ab97edf" />
+
+2. Descargamos el lenguaje por medio de su instalador **juliaup**
+   ```bash
+   curl -fsSL https://install.julialang.org | sh
+   ```
+   <img width="966" height="721" alt="image" src="https://github.com/user-attachments/assets/830bcd1e-52de-45a2-b2cc-f915884b86a5" />
+   Le damos en procedemos con la instalacion y esto realizara el trabajo por si solo
+<img width="966" height="151" alt="image" src="https://github.com/user-attachments/assets/a1973623-a5ee-4ea1-9731-512f4c77c547" />
+
+3. Verificamos instalacion
+  ```bash
+   juliaup status
+   julia --version
+```
+Esto debe retornar la versión
+4. Para usar el entorno desde terminal basta con escribir 
+    ```bash
+    julia
+      ```
+      <img width="955" height="691" alt="image" src="https://github.com/user-attachments/assets/dea660ce-dc7a-4a9f-978f-fa6e861997d0" />
+      Esto nos da acceso al entorno de programacion.
+#### En Visual Studio Code
+Para usar el lenguaje en VScode simplemente descargamos la extención, y creamos un archivo **.jl**
+<img width="287" height="390" alt="image" src="https://github.com/user-attachments/assets/799175cc-ea44-4c2a-9c93-9f50a7a238d0" />
+
 
 #### Pluto.jl
 
@@ -30,7 +62,14 @@ Es un lenguaje de programación científica con gran facilidad para el modelado 
 Entorno de cuadernos (notebooks) interactivos y reactivos para Julia: cuando cambia una variable o se mueve un control deslizante, las celdas dependientes se actualizan automáticamente.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de Pluto.jl)*
+1. Ejecutamos julia en el **Bash**
+<img width="756" height="289" alt="image" src="https://github.com/user-attachments/assets/45b81a24-fb8a-40e3-8a12-19fd06c21fe3" />
+2. Instalamos pluto por medio del comando
+    ```bash
+    import Pkg; Pkg.add("Pluto")
+
+      ```
+3. Ejecutamos pluto
 
 #### Plots.jl
 
