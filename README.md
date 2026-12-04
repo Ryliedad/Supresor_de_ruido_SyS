@@ -210,11 +210,19 @@ julia -e 'import Pkg; Pkg.add(["Pluto", "Plots", "Symbolics", "DSP", "ControlSys
 ```
 
 > La primera instalación y la primera ejecución de cada librería tardan varios minutos porque Julia precompila los paquetes. Las siguientes veces es mucho más rápido.
-
 ### FDTD
 
-Herramienta de simulación numérica en el dominio del tiempo (*Finite-Difference Time-Domain*), originalmente popularizada en electromagnetismo (esquema escalonado de Yee), pero adaptable a la propagación de ondas acústicas mediante ecuaciones diferenciales de primer orden (presión y velocidad de partícula) o la ecuación de onda.
+Herramienta de simulación numérica explícita en el dominio del tiempo (*Finite-Difference Time-Domain*), originalmente popularizada en electromagnetismo (esquema escalonado de Yee) y adaptable a la acústica de pequeña señal mediante ecuaciones diferenciales acopladas de primer orden para la presión (P) y la velocidad de partícula (**v**):
+
+* ∂P / ∂t = -ρ · cₐ² · (∇ · **v**)
+* ∂**v** / ∂t = -(1 / ρ) · ∇P
+
+* **Malla escalonada y *leap-frog*:** las variables se discretizan con diferencias centrales y se actualizan de forma alternada en el tiempo (desfasadas medio paso Δt) y en el espacio (desplazadas media celda). En 2D, los componentes de velocidad se ubican alineados con el gradiente/divergencia respecto a los nodos de presión, y en código se indexan como arreglos regulares (`Pr`, `Vx`, `Vy`) absorbiendo los desplazamientos de ±1/2.
+* **Estabilidad y resolución:** se requiere suficiente resolución espacial respecto a la longitud de onda mínima (o frecuencia máxima útil) y cumplir la condición de estabilidad de Courant (Δt ≤ Δ / (c₀ · √d)) para evitar inestabilidad o dispersión numérica.
+* **Medios y fronteras:** las propiedades del medio (ρ y velocidad relativa cᵣ) se asocian a los nodos de presión —promediando densidades adyacentes en las actualizaciones de velocidad— y en dominios abiertos se emplean condiciones de frontera absorbentes para reducir reflexiones artificiales.
+
 <img width="937" height="183" alt="image" src="https://github.com/user-attachments/assets/2979fbb5-59d7-44b2-a0e4-52aa5ab8e504" />
 
+<img width="924" height="791" alt="image" src="https://github.com/user-attachments/assets/0700437a-03f1-4d73-bd21-77196221df6b" />
 #### Notas de implementación / instalación
 *(Espacio reservado para notas sobre cómo abordar el FDTD en Julia para acústica)*
