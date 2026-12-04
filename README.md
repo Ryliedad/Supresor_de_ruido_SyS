@@ -21,66 +21,83 @@ Para la realización de este proyecto se usarán las siguientes herramientas.
 Es un lenguaje de programación científica con gran facilidad para el modelado matemático, el cálculo numérico y la representación gráfica.
 
 #### Instalación
-Para la descarga e instalación hagase uso de la [Guia](https://docs.julialang.org/en/v1/manual/installation/) de instalación de julia.
-Sin embargo para sistemas **Linux** basados en **Debian** aqui va una pequeña guia:
+Para la descarga e instalación hágase uso de la [guía de instalación](https://docs.julialang.org/en/v1/manual/installation/) de Julia o de la [página oficial de instalación](https://julialang.org/install/).
+Sin embargo, para sistemas **Linux** basados en **Debian** aquí va una pequeña guía:
 
-1. Verificamos la descarga de curl, debería venir por defecto en el sistema sin embargo no sobre verificar.
+1. Verificamos que `curl` esté instalado. Debería venir por defecto en el sistema, pero no sobra verificar.
    ```bash
    sudo apt update && sudo apt install -y curl ca-certificates
    ```
    <img width="966" height="444" alt="image" src="https://github.com/user-attachments/assets/1dabc7eb-5361-411f-b1c8-008d5ab97edf" />
 
-2. Descargamos el lenguaje por medio de su instalador **juliaup**
+2. Descargamos el lenguaje por medio de su instalador **juliaup**.
    ```bash
    curl -fsSL https://install.julialang.org | sh
    ```
    <img width="966" height="721" alt="image" src="https://github.com/user-attachments/assets/830bcd1e-52de-45a2-b2cc-f915884b86a5" />
-   Le damos en procedemos con la instalacion y esto realizara el trabajo por si solo
-<img width="966" height="151" alt="image" src="https://github.com/user-attachments/assets/a1973623-a5ee-4ea1-9731-512f4c77c547" />
 
-3. Verificamos instalacion
-  ```bash
+   Aceptamos la instalación con las opciones por defecto (Enter) y el instalador hace el resto por sí solo.
+
+   <img width="966" height="151" alt="image" src="https://github.com/user-attachments/assets/a1973623-a5ee-4ea1-9731-512f4c77c547" />
+
+3. Verificamos la instalación. Si el comando no se reconoce, abrimos una terminal nueva para que se actualice el `PATH`.
+   ```bash
    juliaup status
    julia --version
-```
-Esto debe retornar la versión
-4. Para usar el entorno desde terminal basta con escribir 
-    ```bash
-    julia
-      ```
-      <img width="955" height="691" alt="image" src="https://github.com/user-attachments/assets/dea660ce-dc7a-4a9f-978f-fa6e861997d0" />
-      Esto nos da acceso al entorno de programacion.
-#### En Visual Studio Code
-Para usar el lenguaje en VScode simplemente descargamos la extención, y creamos un archivo **.jl**
-<img width="287" height="390" alt="image" src="https://github.com/user-attachments/assets/799175cc-ea44-4c2a-9c93-9f50a7a238d0" />
+   ```
+   Esto debe mostrar la versión instalada.
 
+4. Para usar el entorno desde la terminal basta con escribir:
+   ```bash
+   julia
+   ```
+   <img width="955" height="691" alt="image" src="https://github.com/user-attachments/assets/dea660ce-dc7a-4a9f-978f-fa6e861997d0" />
+
+   Esto nos da acceso al entorno de programación interactivo (REPL).
+
+#### En Visual Studio Code
+Para usar el lenguaje en VS Code simplemente descargamos la [extensión de Julia](https://marketplace.visualstudio.com/items?itemName=julialang.language-julia) y creamos un archivo **.jl**.
+
+<img width="287" height="390" alt="image" src="https://github.com/user-attachments/assets/799175cc-ea44-4c2a-9c93-9f50a7a238d0" />
 
 #### Pluto.jl
 
-[Documentación](https://plutojl.org)
+[Documentación](https://plutojl.org/en/docs/)
 
 Entorno de cuadernos (notebooks) interactivos y reactivos para Julia: cuando cambia una variable o se mueve un control deslizante, las celdas dependientes se actualizan automáticamente.
 
 ##### Instalación
-1. Ejecutamos julia en el **Bash**
-<img width="756" height="289" alt="image" src="https://github.com/user-attachments/assets/45b81a24-fb8a-40e3-8a12-19fd06c21fe3" />
-2. Instalamos pluto por medio del comando
-    ```bash
-    import Pkg; Pkg.add("Pluto")
-      ```
-3. Ejecutamos pluto
-    ```bash
-    import Pluto; Pluto.run()
-      ```
-    Esto crea una ventana en el navegador con la herramienta
+1. Ejecutamos `julia` en la terminal (Bash).
+
+   <img width="756" height="289" alt="image" src="https://github.com/user-attachments/assets/45b81a24-fb8a-40e3-8a12-19fd06c21fe3" />
+
+2. Instalamos Pluto con el siguiente comando (puede tardar unos minutos):
+   ```julia
+   import Pkg; Pkg.add("Pluto")
+   ```
+3. Ejecutamos Pluto:
+   ```julia
+   import Pluto; Pluto.run()
+   ```
+   Esto abre una ventana en el navegador con la herramienta.
+
+> **Nota:** Pluto administra los paquetes de cada cuaderno por sí mismo. Dentro de un notebook basta con escribir `using Plots` y Pluto instala lo necesario automáticamente.
+
 #### Plots.jl
 
-[Documentación](https://docs.juliaplots.org)
+[Documentación](https://docs.juliaplots.org/stable/)
 
 Librería de visualización con una interfaz unificada para crear gráficas de señales, espectros, diagramas de Bode y mapas de calor, y para generar animaciones.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de Plots.jl)*
+```julia
+import Pkg; Pkg.add("Plots")
+```
+Prueba rápida (debe mostrar una gráfica del seno):
+```julia
+using Plots
+plot(sin, 0, 2π)
+```
 
 #### Symbolics.jl
 
@@ -89,16 +106,31 @@ Librería de visualización con una interfaz unificada para crear gráficas de s
 Librería de álgebra simbólica: permite escribir, derivar y simplificar ecuaciones de forma natural, como en el papel.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de Symbolics.jl)*
+```julia
+import Pkg; Pkg.add("Symbolics")
+```
+Prueba rápida (debe devolver la derivada simbólica de sin²(x), equivalente a 2sin(x)cos(x)):
+```julia
+using Symbolics
+@variables x
+Symbolics.derivative(sin(x)^2, x)
+```
 
 #### DSP.jl
 
-[Documentación](https://docs.juliadsp.org/stable/contents/)
+[Documentación](https://docs.juliadsp.org/stable/)
 
 Herramientas de procesamiento digital de señales: diseño y aplicación de filtros, convolución, ventanas y análisis espectral.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de DSP.jl)*
+```julia
+import Pkg; Pkg.add("DSP")
+```
+Prueba rápida (convolución de dos señales; debe devolver `[0.0, 1.0, 2.5, 4.0, 1.5]`):
+```julia
+using DSP
+conv([1, 2, 3], [0, 1, 0.5])
+```
 
 #### ControlSystems.jl
 
@@ -107,7 +139,14 @@ Herramientas de procesamiento digital de señales: diseño y aplicación de filt
 Análisis y diseño de sistemas de control: funciones de transferencia, controladores PID (proporcional-integral-derivativo), diagramas de Bode y de Nyquist, y márgenes de estabilidad.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de ControlSystems.jl)*
+```julia
+import Pkg; Pkg.add("ControlSystems")
+```
+Prueba rápida (crea la función de transferencia 1/(s+1)):
+```julia
+using ControlSystems
+G = tf(1, [1, 1])
+```
 
 #### FFTW.jl
 
@@ -116,7 +155,14 @@ Análisis y diseño de sistemas de control: funciones de transferencia, controla
 Interfaz a la librería FFTW para calcular la transformada rápida de Fourier (FFT), usada para obtener el espectro en frecuencia de las señales.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de FFTW.jl)*
+```julia
+import Pkg; Pkg.add("FFTW")
+```
+Prueba rápida (el espectro de un impulso es plano; debe devolver `[1.0, 1.0, 1.0, 1.0]`):
+```julia
+using FFTW
+abs.(fft([1, 0, 0, 0]))
+```
 
 #### WAV.jl
 
@@ -125,7 +171,45 @@ Interfaz a la librería FFTW para calcular la transformada rápida de Fourier (F
 Lectura y escritura de archivos de audio en formato WAV, para cargar ruido real y guardar los resultados de la simulación.
 
 ##### Instalación
-*(Espacio reservado para el tutorial de instalación de WAV.jl)*
+```julia
+import Pkg; Pkg.add("WAV")
+```
+Prueba rápida (genera un tono de 1 kHz y lo guarda como `prueba.wav`):
+```julia
+using WAV
+fs = 8e3
+t = 0.0:1/fs:prevfloat(1.0)
+y = sin.(2π * 1e3 * t) * 0.1
+wavwrite(y, "prueba.wav", Fs=fs)
+```
+
+#### Instalación de todas las librerías con un solo comando
+
+Desde la terminal (Bash), en la carpeta del repositorio, instalamos todo en el entorno del proyecto. Esto crea los archivos `Project.toml` y `Manifest.toml`, que guardan las versiones exactas usadas:
+
+```bash
+julia --project=. -e 'import Pkg; Pkg.add(["Pluto", "Plots", "Symbolics", "DSP", "ControlSystems", "FFTW", "WAV"])'
+```
+
+Quien clone el repositorio solo necesita ejecutar:
+
+```bash
+julia --project=. -e 'import Pkg; Pkg.instantiate()'
+```
+
+Y para abrir Pluto con ese entorno:
+
+```bash
+julia --project=. -e 'import Pluto; Pluto.run()'
+```
+
+Si se prefiere instalar en el entorno global de Julia (sin `Project.toml`), basta quitar `--project=.`:
+
+```bash
+julia -e 'import Pkg; Pkg.add(["Pluto", "Plots", "Symbolics", "DSP", "ControlSystems", "FFTW", "WAV"])'
+```
+
+> La primera instalación y la primera ejecución de cada librería tardan varios minutos porque Julia precompila los paquetes. Las siguientes veces es mucho más rápido.
 
 ### FDTD
 
