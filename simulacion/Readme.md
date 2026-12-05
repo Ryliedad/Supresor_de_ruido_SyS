@@ -4,6 +4,7 @@
 ### FDTD
 
 ### Tipo de ruido
+Candidato de [ruido](https://www.youtube.com/watch?v=UZ_RrLxMrEg)
 
 ##### Ruido no markoviano
 
