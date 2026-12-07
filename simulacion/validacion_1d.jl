@@ -1,6 +1,19 @@
 # =============================================================================
-# validacion_1d.jl  —  Pruebas numéricas de la FDTD 1D (sin dependencias externas)
-# Ejecutar:  julia validacion_1d.jl
+# validacion_1d.jl — Pruebas numéricas del motor FDTD 1D
+#
+# Cada prueba arma un caso con respuesta conocida, lo simula con `simular` y compara
+# lo medido con la teoría. `verificar` imprime [OK] o [FALLA] con los números.
+#
+#   A   Velocidad de propagación y conservación de amplitud (pulso)
+#   B1  Reflexión en la pared superior absorbente
+#   B2  Emisión de la bocina (P = ρ c u) y reflexión en la Frontera
+#   C   Pared superior rígida (debe reflejar con coeficiente +1)
+#   D   Intensidad de una onda plana: I = p² / (ρ c)
+#   E1  Cancelación ideal en el Err Mic con margen de causalidad
+#   E2  Efecto de la causalidad con las posiciones por defecto
+#
+# Ejecutar (en la misma carpeta que fdtd_1d.jl):   julia validacion_1d.jl
+# Resultado esperado al final:                      16 de 16 verificaciones correctas.
 # =============================================================================
 include(joinpath(@__DIR__, "fdtd_1d.jl"))
 
@@ -33,6 +46,7 @@ println("Malla: ", malla.numero_de_celdas, " celdas, δ = ", round(malla.delta*1
 pulso = pulso_gaussiano(t0 = t0, ancho = σ, amplitud = 1.0)
 
 # ---------------------------------------------------------------------------
+# Un pulso entra por la Frontera; debe llegar a cada micrófono en y/c, sin perder amplitud.
 println("\nPrueba A: velocidad de propagación y ausencia de pérdidas")
 r = simular(malla; ruido = pulso, posiciones_microfonos = [0.2, 1.5], duracion = 0.012)
 ts = r.tiempo
@@ -49,6 +63,7 @@ verificar("retardo entre micrófonos = Δy/c", abs((tB - tA) - (yB - yA) / c) < 
           "medido $(round((tB-tA)*1e3, digits=4)) ms, esperado $(round((yB-yA)/c*1e3, digits=4)) ms")
 
 # ---------------------------------------------------------------------------
+# Tras pasar el pulso por el Err Mic, no debe volver nada reflejado por la pared superior.
 println("\nPrueba B1: reflexión en la pared superior absorbente")
 r = simular(malla; ruido = pulso, posiciones_microfonos = [1.5], duracion = 0.030)
 (t_principal, a_principal) = pico_interpolado(r.tiempo, r.señales[:, 1])
@@ -57,6 +72,7 @@ R_superior = maximum(abs, resto) / a_principal
 verificar("coeficiente de reflexión superior < 1 %", R_superior < 0.01,
           "|R| = $(round(100R_superior, sigdigits=3)) %")
 
+# La bocina emite un pulso de velocidad 1/Z: debe producir 1 Pa y nada debe volver de la Frontera.
 println("\nPrueba B2: reflexión en la Frontera absorbente (pulso emitido por la bocina)")
 pulso_bocina = pulso_gaussiano(t0 = t0, ancho = σ, amplitud = 1.0 / Z)   # produce 1 Pa
 r = simular(malla; ruido = t -> 0.0, parlante = pulso_bocina,
@@ -70,6 +86,7 @@ verificar("coeficiente de reflexión en la Frontera < 1 %", R_frontera < 0.01,
           "|R| = $(round(100R_frontera, sigdigits=3)) %")
 
 # ---------------------------------------------------------------------------
+# Con la pared rígida el pulso vuelve con la misma amplitud y signo, 2(L − y)/c más tarde.
 println("\nPrueba C: pared superior rígida (debe reflejar con R = +1)")
 r = simular(malla; ruido = pulso, posiciones_microfonos = [1.5], duracion = 0.030,
             frontera_superior = :rigida)
@@ -83,6 +100,7 @@ verificar("retardo del reflejo = 2·(L − y)/c", abs((t2 - t1) - 2 * (L - r.pos
           "medido $(round((t2-t1)*1e3, digits=4)) ms, esperado $(round(2*(L-r.posiciones_reales_microfonos[1])/c*1e3, digits=4)) ms")
 
 # ---------------------------------------------------------------------------
+# Un tono de 0,2 Pa eficaces debe dar intensidad p²/(ρc), igual en todo el tubo y hacia +y.
 println("\nPrueba D: intensidad de una onda plana progresiva, I = p²/(ρc)")
 presion_eficaz = 0.2                                   # 80 dB de presión sonora
 ruido_tono = ruido_de_tonos([500.0]; presion_eficaz = presion_eficaz, duracion_rampa = 0.02)
@@ -98,6 +116,7 @@ println("         nivel de intensidad esperado = ", round(nivel_de_intensidad(I_
 println("         nivel de intensidad medido   = ", round(nivel_de_intensidad(sum(I_celdas)/length(I_celdas)), digits=2), " dB")
 
 # ---------------------------------------------------------------------------
+# La bocina emite el ruido invertido y retardado: la presión en el Err Mic debe anularse.
 println("\nPrueba E1: cancelación ideal en el Err Mic (referencia perfecta, causal)")
 y_mic, y_err = 0.2, 2.0
 frecuencias = [100.0, 250.0, 700.0]
@@ -115,6 +134,8 @@ verificar("atenuación en el Err Mic mayor a 40 dB", atenuacion_db < -40,
           "atenuación = $(round(atenuacion_db, digits=1)) dB (Err Mic en y = $(round(y_err_real, digits=3)) m)")
 
 # ---------------------------------------------------------------------------
+# Con Mic en 0,2 m y Err Mic en 1,5 m el antirruido llega tarde; el efecto debe coincidir
+# con 20·log10(2|sin(π f τ)|) para cada tono.
 println("\nPrueba E2: efecto de la causalidad con las posiciones por defecto (Mic 0,2 m; Err Mic 1,5 m)")
 y_mic, y_err = 0.2, 1.5
 celda_mic = celda_mas_cercana(malla, y_mic); y_mic_real = posicion_de_celda(malla, celda_mic)
