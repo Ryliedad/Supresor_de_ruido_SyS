@@ -119,3 +119,4 @@ graficar_caso("Caso 3: función propia en la bocina (tono de 200 Hz)", casos.pro
               ruta = joinpath(carpeta_de_graficas, "caso_3_funcion_propia.png"))
 
 println("\nFiguras guardadas en: ", carpeta_de_graficas)
+1
