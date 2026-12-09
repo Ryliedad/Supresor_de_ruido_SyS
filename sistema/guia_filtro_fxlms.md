@@ -313,16 +313,152 @@ La referencia debe anticipar el ruido que llegará al micrófono de error; esta 
 
 ### 7.2. ¿Por qué se filtra la referencia?
 
-En LMS convencional, la actualización usa directamente el vector de entrada. En FxLMS, se utiliza una versión filtrada de la referencia, porque los cambios de los coeficientes afectan al error después de pasar por la trayectoria secundaria.
+En el LMS de la sección 5, el filtro adaptativo produce la señal \(y[n]\) y el error se mide **directamente** sobre ella. En ANC no ocurre así: entre el filtro y el micrófono de error están la bocina y el aire, es decir, la trayectoria secundaria \(S\). Esta sección deduce, paso a paso, cómo cambia el gradiente por culpa de \(S\), y de ahí sale la referencia filtrada \(x'[n]\).
 
-Se estima previamente la trayectoria secundaria mediante un modelo \(\hat{S}\). Después se calcula:
+#### 7.2.1. Planteamiento (convención del proyecto)
+
+- \(x[n]\): referencia (la lectura del Mic ya sin la realimentación de la bocina).
+- \(w_i[n]\), con \(i=0,\dots,L-1\): pesos del filtro adaptativo.
+- \(y[n]\): salida del filtro, que es la velocidad de la bocina:
 
 \[
-\mathbf{x}'[n]=\hat{S}*\mathbf{x}[n]
+y[n]=\sum_{i=0}^{L-1}w_i[n]\,x[n-i]
 \]
 
-Esta referencia filtrada se utiliza para actualizar los pesos. La salida del controlador, en cambio, se genera usando la referencia original.
+- \(s_k\), con \(k=1,\dots,M_s\): respuesta impulsional de la trayectoria secundaria (bocina \(\rightarrow\) micrófono de error). Empieza en \(k=1\) porque lo que la bocina emite en el paso \(n\) se mide, como pronto, en el paso \(n+1\).
+- \(d[n]\): ruido que llega al micrófono de error cuando la bocina está apagada.
 
+En el motor del proyecto la presión de la bocina **se suma** a la del ruido, y \(\hat{s}\) se identifica como la respuesta medida (positiva). Por eso el error es:
+
+\[
+e[n]=d[n]+\sum_{k=1}^{M_s}s_k\,y[n-k]
+\]
+
+> **Nota sobre la convención.** Muchos libros definen \(e[n]=d[n]-(s*y)[n]\). La deducción es la misma; solo cambia el signo de la actualización final (más en esos libros, menos en este proyecto).
+
+#### 7.2.2. Qué falla si se usa el LMS directamente
+
+En un filtro FIR solo, \(y[n]=\sum_i w_i x[n-i]\) y por eso \(\partial y[n]/\partial w_i=x[n-i]\): el LMS actualiza con \(x[n-i]\). Pero en ANC el peso \(w_i\) no llega al error directamente. Sustituyendo \(y\) en el error:
+
+\[
+e[n]=d[n]+\sum_{k=1}^{M_s}s_k\sum_{i=0}^{L-1}w_i[n-k]\,x[n-k-i]
+\]
+
+Se ve que \(w_i\) afecta a \(e[n]\) a través de \(x[n-k-i]\), no de \(x[n-i]\): primero pasa por el filtro y luego por \(S\). Si se actualizara con \(x[n-i]\), el algoritmo supondría que \(S\) es un cable sin retardo ni cambio de fase, y calcularía una dirección de corrección equivocada.
+
+#### 7.2.3. Deducción de la regla FxLMS
+
+**Paso 1: error como doble suma.** Es la expresión anterior: \(e[n]\) depende de los pesos en los instantes \(n-1,\dots,n-M_s\).
+
+**Paso 2: hipótesis de adaptación lenta.** Si los pesos cambian poco durante el tiempo que dura la memoria de \(S\), entonces:
+
+\[
+w_i[n-k]\approx w_i[n]\qquad k=1,\dots,M_s
+\]
+
+y los pesos salen de la suma sobre \(k\):
+
+\[
+e[n]\approx d[n]+\sum_{i=0}^{L-1}w_i[n]\left(\sum_{k=1}^{M_s}s_k\,x[n-i-k]\right)
+\]
+
+Esto equivale a intercambiar el orden del filtro y de la trayectoria. Para sistemas lineales e invariantes en el tiempo, la convolución es conmutativa:
+
+\[
+s*(w*x)=w*(s*x)
+\]
+
+**Paso 3: referencia filtrada.** Se define:
+
+\[
+x'[n]=\sum_{k=1}^{M_s}s_k\,x[n-k]=(s*x)[n]
+\]
+
+Como \(S\) es invariante en el tiempo, la suma interior del paso 2 es esa misma señal desplazada \(i\) muestras: \(\sum_k s_k\,x[n-i-k]=x'[n-i]\). Entonces:
+
+\[
+e[n]\approx d[n]+\sum_{i=0}^{L-1}w_i[n]\,x'[n-i]
+\]
+
+Es la misma estructura del LMS de la sección 5, con \(x'\) en el lugar de \(x\).
+
+**Paso 4: gradiente.** De la expresión anterior, \(\partial e[n]/\partial w_i=x'[n-i]\). La función de costo es \(J=E\{e^2[n]\}\) y, como en LMS, se aproxima con la muestra actual:
+
+\[
+\frac{\partial\,e^2[n]}{\partial w_i}=2\,e[n]\,x'[n-i]
+\qquad\Rightarrow\qquad
+\widehat{\nabla_{\mathbf{w}}J}[n]=2\,e[n]\,\mathbf{x}'[n]
+\]
+
+con \(\mathbf{x}'[n]=[x'[n],\,x'[n-1],\,\dots,\,x'[n-L+1]]^T\).
+
+**Paso 5: descenso por gradiente.** Se avanza en sentido contrario al gradiente, y el factor 2 se absorbe en el paso:
+
+\[
+\boxed{w_i[n+1]=w_i[n]-\mu\,e[n]\,x'[n-i]}
+\]
+
+**Paso 6: normalización.** Igual que en la sección 6, se divide el paso por la energía de lo que participa en la actualización, ahora la de \(x'\):
+
+\[
+w_i[n+1]=w_i[n]-\frac{\mu_n}{\epsilon+\sum_{j=0}^{L-1}x'^2[n-j]}\;e[n]\,x'[n-i]
+\]
+
+**Paso 7: \(S\) real y \(S\) estimada.** La trayectoria real \(s_k\) no se conoce, y por eso se usa la estimación \(\hat{s}_k\) obtenida en la identificación, es decir, \(x'[n]=(\hat{s}*x)[n]\). Esto es lo que ya implementa el controlador.
+
+#### 7.2.4. Lo que significa en este proyecto: un retardo puro
+
+En el tubo 1D la trayectoria secundaria es casi un retardo puro con ganancia \(Z=\rho c\approx415\ \text{Pa·s/m}\):
+
+\[
+s_k\approx Z\,\delta[k-D],\qquad D\approx\frac{2.92\ \text{ms}}{\Delta t}\approx584\ \text{muestras}
+\]
+
+(esto coincide con el pico de \(\hat{s}\) en la gráfica de trayectorias identificadas). Entonces:
+
+\[
+x'[n]=Z\,x[n-D]
+\]
+
+es decir, la actualización de \(w_i\) usa la muestra de la referencia \(x[n-D-i]\): justamente la que, tras pasar por el filtro, la bocina y el aire, influyó en el error de este instante. **Filtrar la referencia es, en este caso, alinear en el tiempo la información de la que depende el error.**
+
+Si no se filtrara, la corrección usaría \(x[n-i]\), desfasada \(D\) muestras (2.92 ms). Para una componente de frecuencia \(f\), ese desfase es \(2\pi f D\Delta t\); por ejemplo, a 100 Hz:
+
+\[
+2\pi\cdot100\cdot2.92\times10^{-3}\approx1.83\ \text{rad}\approx105^\circ
+\]
+
+Con un error de fase mayor de \(90^\circ\) la corrección apunta en sentido contrario al correcto, y el algoritmo diverge en lugar de converger.
+
+#### 7.2.5. Condiciones de validez y límites
+
+1. **Adaptación lenta (paso 2).** La deducción supone que los pesos varían poco durante la memoria de \(S\) (unos 3 ms en este proyecto). En la práctica, FxLMS resulta estable incluso cuando esa condición se cumple solo aproximadamente (Håkansson, *The Filtered-x LMS Algorithm*), pero cuanto menor es \(\mu\), mejor se cumple.
+2. **\(\hat{s}\) parecida a \(s\).** Para señales de banda estrecha, el algoritmo converge si el error de fase de \(\hat{s}\) respecto a \(s\) es menor de \(90^\circ\) en cada frecuencia, y con menos de \(45^\circ\) casi no afecta a la velocidad de convergencia (Håkansson, citando a Boucher, Elliott y Nelson). Aquí \(\hat{s}\) se identifica con un error residual de unos \(-190\ \text{dB}\) respecto a lo medido, así que el error de fase es despreciable.
+3. **El retardo de \(S\) limita el paso.** Para una referencia de ruido blanco, Elliott y Nelson (citados en Håkansson) dan el límite:
+
+\[
+\mu_{max}\approx\frac{2}{E\{x'^2\}\,(L+\delta)}
+\]
+
+donde \(\delta\) es el retardo de la trayectoria secundaria en muestras. En la versión normalizada, \(\sum x'^2\approx L\,E\{x'^2\}\), y el límite pasa a ser:
+
+\[
+\mu_{n,max}\approx\frac{2L}{L+\delta}
+\]
+
+Con \(L=512\) y \(\delta\approx584\) sale \(\approx0.93\). Es una estimación optimista: supone ruido blanco, y con ruido coloreado el límite es menor. En las pruebas del proyecto, el valor que funcionó con el audio real fue mucho menor (\(\mu_n=0.003\)), así que **el paso se fija experimentalmente** y la fórmula solo da el orden de magnitud máximo.
+
+#### 7.2.6. Comprobación numérica
+
+Se comparó FxLMS con un LMS que actualiza con \(x[n-i]\) (sin filtrar), en el mismo escenario: ruido de 60 tonos entre 50 y 1000 Hz, Err Mic en 2.0 m, 256 pesos, 0.8 s de simulación, mismos \(\hat{s}\) y \(\hat{h}\):
+
+| \(\mu_n\) | FxLMS (referencia filtrada) | LMS sin filtrar |
+|---|---|---|
+| 0.03 | \(-39.9\ \text{dB}\) | diverge |
+| 0.003 | \(-31.1\ \text{dB}\) | diverge |
+| 0.0003 | \(-6.2\ \text{dB}\) (muy lenta, aún no converge) | diverge |
+
+(Atenuación de la presión eficaz en el Err Mic entre 0.7 y 0.8 s, respecto a no controlar.) El LMS sin filtrar diverge con los tres pasos, mientras que FxLMS converge o, con el paso más pequeño, simplemente es lento. Para reproducirlo, basta cambiar en el paso 3 del controlador `historia_filtrada` por `historia_referencia`.
 ### 7.3. Secuencia de operación en el proyecto
 
 El programa implementa las siguientes etapas:
