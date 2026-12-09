@@ -221,6 +221,10 @@ Entradas
 - `frontera_superior`     : `:absorbente` (por defecto) o `:rigida`.
 - `ventana_intensidad`    : (t_inicial, t_final) sobre la que se promedia I = P·v.
 - `guardar_cada`          : si es > 0, guarda una instantánea de P cada tantos pasos.
+- `ventana_instantaneas`  : (t_inicial, t_final) en la que se guardan las instantáneas; fuera de ella
+                            no se guarda nada. `nothing` (por defecto) = durante toda la simulación.
+                            Cada instantánea ocupa 8·N bytes, así que guardar toda una simulación larga
+                            agota la memoria: use la ventana que realmente se va a graficar.
 
 Salidas (NamedTuple): tiempo, señales (una columna por micrófono), celdas_microfonos,
 posiciones_reales_microfonos, y_celdas, intensidad_media, instantaneas,
@@ -229,7 +233,8 @@ tiempo_instantaneas, velocidad_bocina.
 function simular_con_controlador(malla::Malla1D; ruido, controlador,
                                  posiciones_microfonos = [0.2, 1.5], duracion,
                                  frontera_superior = :absorbente,
-                                 ventana_intensidad = (0.0, duracion), guardar_cada = 0)
+                                 ventana_intensidad = (0.0, duracion), guardar_cada = 0,
+                                 ventana_instantaneas = nothing)
     N, Δt = malla.numero_de_celdas, malla.paso_de_tiempo
     numero_de_pasos = round(Int, duracion / Δt)
 
@@ -246,7 +251,9 @@ function simular_con_controlador(malla::Malla1D; ruido, controlador,
         for (k, j) in enumerate(celdas_mic)                 # 1. lectura de micrófonos
             señales[q+1, k] = estado.P[j]
         end
-        if guardar_cada > 0 && q % guardar_cada == 0
+        en_ventana_de_instantaneas = ventana_instantaneas === nothing ||
+            ventana_instantaneas[1] <= t_presion <= ventana_instantaneas[2]
+        if guardar_cada > 0 && en_ventana_de_instantaneas && q % guardar_cada == 0
             push!(instantaneas, copy(estado.P)); push!(tiempo_instantaneas, t_presion)
         end
 
@@ -276,7 +283,8 @@ Las demás entradas y las salidas son las mismas.
 function simular(malla::Malla1D; ruido, parlante = t -> 0.0,
                  posiciones_microfonos = [0.2, 1.5], duracion,
                  frontera_superior = :absorbente,
-                 ventana_intensidad = (0.0, duracion), guardar_cada = 0)
+                 ventana_intensidad = (0.0, duracion), guardar_cada = 0,
+                 ventana_instantaneas = nothing)
     Δt = malla.paso_de_tiempo
     parlante_causal(t) = t <= 0 ? 0.0 : parlante(t)
     controlador = (t, lecturas) -> parlante_causal(t + 0.5 * Δt)
@@ -284,7 +292,8 @@ function simular(malla::Malla1D; ruido, parlante = t -> 0.0,
                                    posiciones_microfonos = posiciones_microfonos,
                                    duracion = duracion, frontera_superior = frontera_superior,
                                    ventana_intensidad = ventana_intensidad,
-                                   guardar_cada = guardar_cada)
+                                   guardar_cada = guardar_cada,
+                                   ventana_instantaneas = ventana_instantaneas)
 end
 
 # -----------------------------------------------------------------------------

@@ -1,9 +1,6 @@
 # =============================================================================
 # caso_fxlms_1d.jl — Caso de prueba: supresor de ruido con filtro adaptativo FxLMS
 #
-# Mismo tubo y mismo estilo de casos_de_prueba_1d.jl, pero la bocina la maneja un
-# controlador adaptativo que solo conoce lo que miden los dos micrófonos.
-#
 # El ruido puede ser una suma de tonos (por defecto) o un archivo de audio WAV: basta con poner la
 # ruta en `archivo_de_ruido`. Si no tiene un WAV a mano, `julia generar_wav_de_ejemplo.jl` crea uno.
 #
@@ -31,7 +28,8 @@ frecuencia_maxima           = 10000.0                   # Hz
 celdas_por_longitud_de_onda = 20.0
 archivo_de_ruido            = "/home/fino-linux/Documentos/UNAL/Materias/Señales2/Proyecto/Git/Supresor_de_ruido_SyS/Codigo/Ruido/Construcciónl.wav"                       # ruta de un .wav; vacío = suma de tonos
                                                        # ej.: joinpath(@__DIR__, "audio", "ruido_de_ejemplo.wav")
-inicio_en_el_archivo        = 0.0                      # s, dónde empieza el tramo del WAV que se usa
+inicio_en_el_archivo        = 10.0                     # s, dónde empieza el tramo del WAV que se usa
+                                                       # (Construcciónl.wav sube de volumen en sus primeros ~2,5 s: no usar inicio = 0)
 numero_de_tonos_del_ruido   = 60                       # (solo sin WAV) el ruido es una suma de tonos
 banda_del_ruido             = (50.0, 1000.0)           # Hz (solo sin WAV)
 presion_eficaz_del_ruido    = 0.2                      # Pa (80 dB de presión sonora)
@@ -41,15 +39,23 @@ posicion_err_mic            = 2.0                      # m, error (≥ 1,6 m par
 # Identificación
 amplitud_identificacion     = 0.002                    # m/s, desviación del ruido blanco de la bocina
 duracion_identificacion     = 0.5                      # s
-coeficientes_s              = 160                      # longitud de ŝ (debe cubrir el retardo bocina → Err Mic)
-coeficientes_h              = 400                      # longitud de ĥ (debe cubrir el retardo bocina → Mic)
+                                                       # Las memorias de los filtros se dan en ms (no en coeficientes): el número de
+                                                       # coeficientes depende de Δt, que cambia con frecuencia_maxima y celdas_por_longitud_de_onda.
+memoria_de_s_ms             = 3.5                      # ms, longitud de ŝ: debe superar el retardo bocina → Err Mic (≈ 2,9 ms aquí)
+memoria_de_h_ms             = 9.0                      # ms, longitud de ĥ: debe superar el retardo bocina → Mic (≈ 8,2 ms aquí)
 
 # FxLMS
-numero_de_pesos             = 256                      # L: debe superar el retardo ideal del controlador
-paso_normalizado            = 0.03                     # μ_n: más grande converge más rápido, pero con 0,1 ya diverge
-usar_neutralizacion         = true                     # false: no quita la realimentación hacia el Mic (baje μ_n a 0,01)
-duracion                    = 0.8                      # s: debe dar tiempo a que el algoritmo converja (tarda ≈ 0,3 s)
+memoria_de_pesos_ms         = 2.56                     # ms, longitud de w: debe superar el retardo ideal del controlador (≈ 2,3 ms aquí)
+paso_normalizado            = 0.003                    # μ_n: con ruido coloreado (ruido real) 0,03 diverge y con el WAV de construcción 0,005 también
+usar_neutralizacion         = true                     # false: no quita la realimentación hacia el Mic (baje μ_n más aún)
+duracion                    = 32.0                     # s: con μ_n pequeño el algoritmo tarda en converger (≈ 4 s hasta ≈ −33 dB con este WAV)
+                                                       # Se necesita un WAV de al menos inicio_en_el_archivo + duracion segundos.
+                                                       # La corrida completa de 32 s tarda unos minutos (6,4 millones de pasos).
 ventana                     = (round(duracion - 0.1, digits = 3), duracion)  # s, tramo en que se mide (ya convergido)
+
+# Exportación del audio del Err Mic (WAV)
+inicio_de_exportacion       = 2.0                      # s: se exporta de aquí al final (duracion − inicio_de_exportacion = 30 s)
+frecuencia_de_muestreo_audio = 44100                   # Hz de los WAV exportados
 
 # -----------------------------------------------------------------------------
 # 2. Construcción común: malla y ruido
@@ -58,6 +64,13 @@ const Z = IMPEDANCIA_CARACTERISTICA
 malla = crear_malla(longitud = longitud_del_tubo, frecuencia_maxima = frecuencia_maxima,
                     celdas_por_longitud_de_onda = celdas_por_longitud_de_onda)
 Δt = malla.paso_de_tiempo
+
+# Longitudes de los filtros en coeficientes (un coeficiente por paso de tiempo de la simulación)
+coeficientes_s  = round(Int, memoria_de_s_ms * 1e-3 / Δt)
+coeficientes_h  = round(Int, memoria_de_h_ms * 1e-3 / Δt)
+numero_de_pesos = round(Int, memoria_de_pesos_ms * 1e-3 / Δt)
+println("Δt = ", round(Δt * 1e6, digits = 2), " µs (", round(1 / Δt / 1e3, digits = 1), " kHz). Coeficientes: ŝ = ",
+        coeficientes_s, ", ĥ = ", coeficientes_h, ", pesos = ", numero_de_pesos)
 
 generador = MersenneTwister(2026)                      # semilla fija: el caso es reproducible
 if isempty(archivo_de_ruido)
@@ -100,6 +113,18 @@ println("  ŝ: pico de ", round(s_estimada[retardo_s], digits = 1), " Pa·s/m en
 println("  ĥ: pico de ", round(h_estimada[retardo_h], digits = 1), " Pa·s/m en k = ", retardo_h,
         " (", round(retardo_h * Δt * 1e3, digits = 3), " ms)")
 
+# Los filtros deben contener el pico de su trayectoria con margen (0,2 ms); si no, la identificación y el FxLMS fallan.
+margen = round(Int, 0.2e-3 / Δt)
+retardo_s + margen > coeficientes_s &&
+    @warn "ŝ es demasiado corta: su pico está en k = $retardo_s y tiene $coeficientes_s coeficientes. Suba memoria_de_s_ms."
+retardo_h + margen > coeficientes_h &&
+    @warn "ĥ es demasiado corta: su pico está en k = $retardo_h y tiene $coeficientes_h coeficientes. Suba memoria_de_h_ms."
+retardo_ideal_de_los_pesos = (celda_mas_cercana(malla, posicion_err_mic) - celda_mas_cercana(malla, posicion_mic)) - retardo_s
+retardo_ideal_de_los_pesos < 0 &&
+    @warn "El controlador no es causal: el Err Mic está demasiado cerca del Mic (i* = $retardo_ideal_de_los_pesos). Aleje el Err Mic de la referencia."
+retardo_ideal_de_los_pesos + margen > numero_de_pesos &&
+    @warn "Los pesos son demasiado cortos: el retardo ideal es i* = $retardo_ideal_de_los_pesos y hay $numero_de_pesos pesos. Suba memoria_de_pesos_ms."
+
 # -----------------------------------------------------------------------------
 # 4. Fases 2 y 3: sin control y con FxLMS
 # -----------------------------------------------------------------------------
@@ -110,10 +135,12 @@ fxlms = crear_fxlms(; s_estimada = s_estimada,
                       h_estimada = usar_neutralizacion ? h_estimada : Float64[],
                       numero_de_pesos = numero_de_pesos, paso_normalizado = paso_normalizado)
 
-# guardar_cada = 1 guarda la presión de todas las celdas en cada paso (la usan las gráficas)
+# guardar_cada = 1 guarda la presión de todas las celdas en cada paso, pero solo dentro de `ventana`
+# (la usan las gráficas; guardar toda la simulación ocuparía varios GB)
 con_fxlms = simular_con_controlador(malla; ruido = ruido, controlador = fxlms.controlador,
                                     posiciones_microfonos = posiciones, duracion = duracion,
-                                    ventana_intensidad = ventana, guardar_cada = 1)
+                                    ventana_intensidad = ventana, guardar_cada = 1,
+                                    ventana_instantaneas = ventana)
 
 # -----------------------------------------------------------------------------
 # 5. Resumen de resultados
@@ -215,11 +242,15 @@ panel_trayectorias = plot(1e3 .* Δt .* (1:coeficientes_h), h_estimada; label = 
 plot!(panel_trayectorias, 1e3 .* Δt .* (1:coeficientes_s), s_estimada;
       label = "ŝ (bocina → Err Mic)", linewidth = 2)
 
-panel_aprendizaje = plot(con_fxlms.tiempo, a_db(potencia_suavizada(sin_control.señales[:, 2]));
+# Se dibuja solo ~5000 puntos por curva (con 32 s habría 6,4 millones)
+indices_de_dibujo = 1:max(1, length(con_fxlms.tiempo) ÷ 5000):length(con_fxlms.tiempo)
+panel_aprendizaje = plot(con_fxlms.tiempo[indices_de_dibujo],
+                         a_db(potencia_suavizada(sin_control.señales[:, 2]))[indices_de_dibujo];
                          label = "sin control", xlabel = "tiempo (s)",
                          ylabel = "potencia del error (dB, ref. 20 µPa)", linewidth = 2,
                          title = "Curva de aprendizaje en el Err Mic")
-plot!(panel_aprendizaje, con_fxlms.tiempo, a_db(potencia_suavizada(con_fxlms.señales[:, 2]));
+plot!(panel_aprendizaje, con_fxlms.tiempo[indices_de_dibujo],
+      a_db(potencia_suavizada(con_fxlms.señales[:, 2]))[indices_de_dibujo];
       label = "con FxLMS", linewidth = 2)
 
 panel_pesos = plot(frecuencias_de_prueba, ganancia_de_los_pesos.(frecuencias_de_prueba);
@@ -243,3 +274,33 @@ mostrar_en_pantalla && display(diagnostico)
 
 caso = (; sin_control, con_fxlms, identificacion, s_estimada, h_estimada, pesos = fxlms.pesos)
 println("\nFiguras guardadas en: ", carpeta_de_graficas)
+
+# -----------------------------------------------------------------------------
+# 7. Exportar el audio del Err Mic a WAV
+# -----------------------------------------------------------------------------
+"Remuestrea `señal` (muestreada cada Δt) a `fs_salida` Hz: pasabajas FIR de fase cero y luego interpolación lineal."
+function remuestrear(señal::Vector{Float64}, Δt, fs_salida; coeficientes = 501)
+    h = filtro_pasabajas_fir(0.45 * fs_salida, 1 / Δt, coeficientes)
+    filtrada = filtrar_fase_cero(señal, h)
+    n = floor(Int, (length(filtrada) - 1) * Δt * fs_salida) + 1
+    salida = zeros(n)
+    for i in 1:n
+        x = (i - 1) / (fs_salida * Δt)            # posición en muestras de la simulación (base 0)
+        k = floor(Int, x)
+        a = filtrada[k + 1]
+        b = filtrada[min(k + 2, length(filtrada))]
+        salida[i] = a + (x - k) * (b - a)
+    end
+    return salida
+end
+
+primera_muestra_exportada = round(Int, inicio_de_exportacion / Δt) + 1
+audio_sin = remuestrear(sin_control.señales[primera_muestra_exportada:end, 2], Δt, frecuencia_de_muestreo_audio)
+audio_con = remuestrear(con_fxlms.señales[primera_muestra_exportada:end, 2], Δt, frecuencia_de_muestreo_audio)
+escala_audio = 0.9 / maximum(abs, audio_sin)       # una sola escala para ambos: se conserva la diferencia de nivel
+carpeta_de_audio = joinpath(@__DIR__, "audio_err_mic")
+mkpath(carpeta_de_audio)
+wavwrite(escala_audio .* audio_sin, joinpath(carpeta_de_audio, "err_mic_sin_control.wav"); Fs = frecuencia_de_muestreo_audio)
+wavwrite(escala_audio .* audio_con, joinpath(carpeta_de_audio, "err_mic_con_fxlms.wav"); Fs = frecuencia_de_muestreo_audio)
+println("Audio del Err Mic (", round(length(audio_con) / frecuencia_de_muestreo_audio, digits = 1),
+        " s a ", frecuencia_de_muestreo_audio, " Hz) guardado en: ", carpeta_de_audio)
